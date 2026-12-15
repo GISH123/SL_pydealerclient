@@ -43,6 +43,18 @@ class Detector(object):
 
         # 20240827 load and use infer model using Basic_CNNs_TensorFlow2_c54_poker training tool codes
         self.model = tf.saved_model.load(model_path)
+        self._horizontal_model = None
+        horizontal_path = os.environ.get('J20_BAC_HORIZONTAL_MODEL', '').strip()
+        if horizontal_path and cfg.gametype == 'BAC' and cfg.onelabel == 1:
+            horizontal_path = os.path.abspath(horizontal_path)
+            if os.path.samefile(model_path, horizontal_path):
+                raise ValueError('BAC horizontal model must use a separate directory')
+            self._horizontal_model = tf.saved_model.load(horizontal_path)
+            # Finish both probes before main can publish this detector to any thread.
+            self._warmed_up = False
+            self.warmup()
+            logger.info(f'BAC dual model ready, horizontal path: {horizontal_path}')
+
 
         # tf1 codes (kept for reference)
         # detection_graph = tf.Graph()
@@ -173,6 +185,15 @@ class Detector(object):
 
         return suites, cardval, save_descjudge, save_scorejudge, classid
 
+    def _jk_model(self, index):
+        if (self._horizontal_model is not None
+                and isinstance(index, (int, np.integer)) and index in (5, 6)):
+            # Login may change the active game after VideoManager construction.
+            from datamanager import DataMgrInstance
+            if DataMgrInstance().gmtype == 'BAC':
+                return self._horizontal_model
+        return self.model
+
     def do_predict_one_label_jk_preprocess(self, image, gmcode, index, rotation, frame_id):
         '''
         单标签预测，为与多分类统一接口，将预测的结果分为花色和牌值进行返回
@@ -216,10 +237,11 @@ class Detector(object):
         save_descjudge = ''
         save_scorejudge = 0.0
 
+        model = self._jk_model(index)
         # ── model inference timing (only the forward pass) ─────────────────
         start_time = lambda: int(round(time.time() * 1000))
         time_start_time = start_time()
-        pred = self.model(image_tensor, training=False)
+        pred = model(image_tensor, training=False)
         end_time = lambda: int(round(time.time() * 1000))
         time_end_time = end_time()
 
@@ -310,12 +332,29 @@ class Detector(object):
 
         return suites, cardval, save_descjudge, save_scorejudge, classid
     
+    def _warmup_bac(self, iters, size):
+        # Use JK preprocessing for both probes. Propagate failures to startup.
+        height, width = size or (cfg.videoheight, cfg.videowidth)
+        rgb = np.zeros((int(height), int(width), 3), dtype=np.uint8)
+        jpeg = tf.io.encode_jpeg(tf.convert_to_tensor(rgb), format='rgb', quality=95)
+        batch = tf.expand_dims(load_and_preprocess_image_jk(jpeg, False), axis=0)
+        for name, model in (('base', self.model), ('horizontal', self._horizontal_model)):
+            for _ in range(max(1, int(iters))):
+                output = model(batch, training=False).numpy()
+                if output.shape != (1, 54) or not np.isfinite(output).all():
+                    raise ValueError(f'Invalid BAC {name} output, shape={output.shape}')
+        self._warmed_up = True
+
     def warmup(self, iters: int = 2, size: tuple[int, int] | None = None) -> None:
         """
         One-time GPU/TF graph warm-up using the same preprocessing and model call
         as do_predict_one_label(). Safe to run in a background thread.
         """
         if getattr(self, "_warmed_up", False):
+            return
+
+        if self._horizontal_model is not None:
+            self._warmup_bac(iters, size)
             return
 
         try:

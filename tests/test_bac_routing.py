@@ -33,9 +33,20 @@ class Routing(unittest.TestCase):
                      datamanager=SimpleNamespace(DataMgrInstance=lambda: self.active),
                      prepare_data=SimpleNamespace(load_and_preprocess_image=Mock(
                          side_effect=AssertionError('expected JK preprocessing'))))
-        for ctx in (patch.dict(os.environ, {KEY: self.h}), patch.dict(sys.modules, stubs)):
-            ctx.start()
-            self.addCleanup(ctx.stop)
+        env = patch.dict(os.environ, {KEY: self.h})
+        env.start()
+        self.addCleanup(env.stop)
+        # Restore only our stubs. Resetting all of sys.modules can reload
+        # native OpenCV bindings between tests and break cv2.typing.
+        for name, stub in stubs.items():
+            if name in sys.modules:
+                self.addCleanup(sys.modules.__setitem__, name, sys.modules[name])
+            else:
+                self.addCleanup(sys.modules.pop, name, None)
+            sys.modules[name] = stub
+        # cardinfo imports the temporary logger when first loaded here.
+        if 'cardinfo' not in sys.modules:
+            self.addCleanup(sys.modules.pop, 'cardinfo', None)
         spec = importlib.util.spec_from_file_location(
             'offline_detector', Path(__file__).resolve().parents[1] / 'detector.py')
         module = importlib.util.module_from_spec(spec)

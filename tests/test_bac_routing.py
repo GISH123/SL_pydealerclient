@@ -14,8 +14,6 @@ import tensorflow as tf
 
 from model_class_mapping import MAPPING_NUMERIC_FOLDER_LEXICOGRAPHIC
 
-KEY = 'J20_BAC_HORIZONTAL_MODEL'
-
 
 class Routing(unittest.TestCase):
     def setUp(self):
@@ -33,9 +31,7 @@ class Routing(unittest.TestCase):
                      datamanager=SimpleNamespace(DataMgrInstance=lambda: self.active),
                      prepare_data=SimpleNamespace(load_and_preprocess_image=Mock(
                          side_effect=AssertionError('expected JK preprocessing'))))
-        env = patch.dict(os.environ, {KEY: self.h})
-        env.start()
-        self.addCleanup(env.stop)
+        self.cfg.dnn_model_horizontal = self.h
         # Restore only our stubs. Resetting all of sys.modules can reload
         # native OpenCV bindings between tests and break cv2.typing.
         for name, stub in stubs.items():
@@ -96,7 +92,7 @@ class Routing(unittest.TestCase):
         for game, label, path in [('BAC', 1, ''), ('BAC', 0, self.h),
                                   ('DT', 1, self.h), ('lattest', 1, self.h)]:
             self.cfg.gametype, self.cfg.onelabel = game, label
-            os.environ[KEY] = path
+            self.cfg.dnn_model_horizontal = path
             self.loader.reset_mock()
             d = self.build()
             self.loader.assert_called_once_with(self.v)
@@ -114,7 +110,7 @@ class Routing(unittest.TestCase):
         self.loader.side_effect = [self.base, OSError('load failed')]
         with self.assertRaises(OSError):
             self.build()
-        os.environ[KEY] = self.v
+        self.cfg.dnn_model_horizontal = self.v
         with patch.object(tf.saved_model, 'load', return_value=self.base):
             with self.assertRaises(ValueError):
                 self.Detector()
@@ -150,7 +146,7 @@ class Routing(unittest.TestCase):
         d = self.Detector()
         self.assertTrue(d._warmed_up)
         d.warmup()
-        del os.environ[KEY]
+        del self.cfg.dnn_model_horizontal
         v = self.Detector()
         self.cfg.dnn_model = self.h
         h = self.Detector()

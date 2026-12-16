@@ -239,6 +239,9 @@ class AppConfig(object):
         root = xml_file.documentElement
         node_dnn = root.getElementsByTagName('dnn')[0]
         self.dnn_model = node_dnn.getAttribute('model')
+        self.dnn_model_horizontal = node_dnn.getAttribute('model_horizontal').strip()
+        if node_dnn.hasAttribute('model_horizontal') and not self.dnn_model_horizontal:
+            raise ValueError('Empty model_horizontal. Omit the attribute for single model mode.')
 
         logger.info('read_video_list, dnn_model=%s' %(self.dnn_model))
 

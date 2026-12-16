@@ -2,10 +2,13 @@
 import sys
 import os
 os.environ["SETUPTOOLS_USE_DISTUTILS"] = "stdlib"  # 強制 TF 用內建 distutils # fixing exe problem when building on 11.75 computer  
+import j20_dual as _j20
+_j20.start()
 from twisted.internet import reactor
 import pylogger as logger
 # from singleInstance import singleInstanceStart
 from config import cfg
+_j20.configure(cfg)
 # --- robust import for PyInstaller ---
 import importlib
 # _dealerclient = importlib.import_module("dealerclient")
@@ -85,6 +88,9 @@ certfile = cert_dir / "latency_server.crt"
 keyfile = cert_dir / "latency_server.key"
 
 if __name__ == '__main__':
+    if _j20.TEST:
+        _j20.exercise(cfg, Detector, VideoManager)
+        raise SystemExit(0)
 
     # ---- Version ----
     print(f"[INFO] {VERSION}")

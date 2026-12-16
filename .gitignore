@@ -43,3 +43,5 @@ models_*/
 # Keep sanitized examples
 !config.example.xml
 !models/videolist.example.xml
+
+models/saved_model_horizontal/

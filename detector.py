@@ -44,7 +44,9 @@ class Detector(object):
         # 20240827 load and use infer model using Basic_CNNs_TensorFlow2_c54_poker training tool codes
         self.model = tf.saved_model.load(model_path)
         self._horizontal_model = None
-        horizontal_path = os.environ.get('J20_BAC_HORIZONTAL_MODEL', '').strip()
+        if cfg.gametype == 'BAC' and cfg.onelabel == 1 and not getattr(cfg, 'dnn_model_horizontal', ''):
+            logger.info('BAC single model mode (model_horizontal omitted)')
+        horizontal_path = getattr(cfg, 'dnn_model_horizontal', '').strip()
         if horizontal_path and cfg.gametype == 'BAC' and cfg.onelabel == 1:
             horizontal_path = os.path.abspath(horizontal_path)
             if os.path.samefile(model_path, horizontal_path):

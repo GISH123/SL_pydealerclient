@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
 <config>
   <!--模锟斤拷锟斤拷锟斤拷锟侥硷拷-->
-  <dnn model="./models/saved_model"/>
+  <dnn model="./models/saved_model" model_horizontal="./models/saved_model_horizontal"/>
 
   <videolist>
     <video vid="B022t" gametype="NN"  stream="./models/video_NN.mp4" position_file="./models/cap0_pos_testdesk_NN.xml" width="1920" height="1080"/>
